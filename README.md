@@ -2,13 +2,11 @@
 
 A Homebridge plugin for interfacing with a TiVo set top box.
 
-# Installation
+## Installation
 
-1. Install homebridge using: `npm install -g homebridge`
-2. Install this plugin using: `npm install -g homebridge-tivo`
-3. Add a `tivo` accessory. See below for an example.
+The TV support in this repository has not been released to npm yet. To test this source version in a development Homebridge installation, run `npm pack` from the checkout and install the resulting archive with `npm install -g ./homebridge-tivo-0.1.1.tgz` in the same environment as Homebridge. Choose either a switch or TV for each DVR.
 
-# Configuration
+## Switch configuration
 
 Configuration sample:
 
@@ -41,10 +39,10 @@ To use TV controls, remove the switch for that box and add the following entry t
 }
 ```
 
-Restart Homebridge. Pair each external television separately in Apple Home using the Homebridge pairing PIN. Keep the serial unique and stable across restarts. Favourite channels appear as inputs. Use the iOS Remote for navigation, select, exit, information, transport and play/pause. Play/pause alternates starting with pause and can drift if another remote changes playback.
+Restart Homebridge. Pair each external television separately in Apple Home using the Homebridge pairing PIN. Keep the serial unique and stable across restarts. The platform logs and skips invalid configurations and duplicate device identifiers. Favourite channels appear as inputs. Use the iOS Remote for navigation, select, exit, information, transport and play/pause. Play/pause alternates starting with pause and can drift if another remote changes playback.
 
 A silent TCP connection is treated as standby. Changes send one standby toggle and verify the result. Connection errors are reported separately. Real pairing, firmware behaviour and standby timing need hardware verification.
 
 ## Development
 
-Run `npm ci` and `npm test`. Tests use real HAP services and a loopback DVR. This branch pins node-tivo to its tested Git commit until a compatible npm release is available.
+Run `npm ci` and `npm test` on Node.js 22.20+ or 24. Tests cover the Homebridge 2.6 API, legacy HAP services, the UI schema and independent loopback DVRs. This branch pins node-tivo to its tested Git commit until a compatible npm release is available.
