@@ -46,3 +46,5 @@ A silent TCP connection is treated as standby. Changes send one standby toggle a
 ## Development
 
 Run `npm ci` and `npm test` on Node.js 22.20+ or 24. Tests cover the Homebridge 2.6 API, legacy HAP services, the UI schema and independent loopback DVRs. This branch pins node-tivo to its tested Git commit until a compatible npm release is available.
+
+Run the Test workflow manually or push a `v*` tag to build an installable `.tgz` archive after the tests pass. Download the homebridge-tivo artifact from the workflow run. This workflow never publishes to npm.
