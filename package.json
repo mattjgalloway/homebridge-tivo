@@ -29,5 +29,9 @@
     "ajv": "^8.21.0",
     "hap-nodejs": "^0.14.3",
     "homebridge": "2.6.0"
-  }
+  },
+  "files": [
+    "index.js",
+    "config.schema.json"
+  ]
 }

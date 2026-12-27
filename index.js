@@ -39,6 +39,9 @@ module.exports = function register(api) {
     ].map(([key, code]) => [C.RemoteKey[key], code]));
 
     function television(config) {
+        if (!config?.name?.trim() || !config.ip?.trim()) {
+            throw new Error('Provide both a name and an address');
+        }
         const device = new Device(config);
         const id = config.serial || config.ip + ':' + (config.port ?? 31339);
         const accessory = new api.platformAccessory(config.name, uuid.generate(plugin + ':' + id),
@@ -56,7 +59,7 @@ module.exports = function register(api) {
         const channels = new Set();
         for (const { channel, name } of config.channels || []) {
             const number = Number(channel);
-            if (!/^\d{1,5}$/.test(channel) || !number || channels.has(number)) {
+            if (!name?.trim() || !/^\d{1,5}$/.test(channel) || !number || channels.has(number)) {
                 throw new Error('Invalid or duplicate channel for ' + config.name);
             }
             channels.add(number);
@@ -93,8 +96,21 @@ module.exports = function register(api) {
     class TelevisionPlatform {
         constructor(log, config, bridge) {
             bridge.on('didFinishLaunching', () => {
-                const devices = (config.devices || []).map(television);
-                if (devices.length) bridge.publishExternalAccessories(plugin, devices);
+                if (!Array.isArray(config?.devices)) {
+                    log.error('TiVoTV needs a devices array');
+                    return;
+                }
+                const devices = new Map();
+                for (const box of config.devices) {
+                    try {
+                        const accessory = television(box);
+                        if (devices.has(accessory.UUID)) throw new Error('Duplicate device identifier');
+                        devices.set(accessory.UUID, accessory);
+                    } catch (error) {
+                        log.error('Skipping ' + (box?.name || 'unnamed TiVo') + ': ' + error.message);
+                    }
+                }
+                if (devices.size) bridge.publishExternalAccessories(plugin, [...devices.values()]);
             });
         }
         configureAccessory() {} // External televisions are not cached bridge accessories.
