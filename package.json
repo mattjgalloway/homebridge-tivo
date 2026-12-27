@@ -23,7 +23,7 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
-    "node-tivo": "https://codeload.github.com/mattjgalloway/node-tivo/tar.gz/984b45e4379240603e644116afc92c98f9cb319b"
+    "node-tivo": "https://codeload.github.com/mattjgalloway/node-tivo/tar.gz/36b7af9b9d28ad8e1b124a8a981cb35a08abef27"
   },
   "devDependencies": {
     "ajv": "^8.21.0",
