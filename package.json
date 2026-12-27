@@ -26,6 +26,8 @@
     "node-tivo": "https://codeload.github.com/mattjgalloway/node-tivo/tar.gz/984b45e4379240603e644116afc92c98f9cb319b"
   },
   "devDependencies": {
-    "hap-nodejs": "^0.14.3"
+    "ajv": "^8.21.0",
+    "hap-nodejs": "^0.14.3",
+    "homebridge": "2.6.0"
   }
 }

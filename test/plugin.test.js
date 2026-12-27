@@ -57,11 +57,22 @@ test('publish external television, select favourite and send remote keys', async
     assert.equal(await active.handleGetRequest(), C.Active.INACTIVE);
 });
 
-test('invalid channels fail during setup', async t => {
+test('invalid devices and duplicate IDs do not stop the rest of Homebridge', async t => {
     const { api, config } = await setup(t);
-    config.channels = [{ name: 'Bad', channel: '1\r2' }];
-    assert.throws(() => {
-        new api.TiVoTV(console, { devices: [config] }, api);
-        api.launch();
-    }, /channel/i);
+    const problems = [];
+    const log = { error: message => problems.push(message) };
+    const devices = [
+        { ...config, name: 'Missing address', ip: '' },
+        { ...config, name: 'Bad favourite', channels: [{ name: 'Bad', channel: '1\r2' }] },
+        config,
+        { ...config, name: 'Duplicate' }
+    ];
+    new api.TiVoTV(log, { devices }, api);
+    api.launch();
+    assert.equal(api.list.length, 1);
+    assert.equal(api.list[0].displayName, 'Living Room');
+    assert.equal(problems.length, 3);
+    assert.match(problems[0], /Missing address/);
+    assert.match(problems[1], /Bad favourite/);
+    assert.match(problems[2], /Duplicate/);
 });
