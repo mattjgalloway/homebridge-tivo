@@ -4,7 +4,7 @@
   "description": "Homebridge plugin for TiVo set top boxes.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
   "repository": {
     "type": "git",
@@ -19,10 +19,13 @@
   "author": "Matt Galloway",
   "license": "MIT",
   "engines": {
-    "homebridge": ">=0.4.0",
-    "node": ">=0.12.0"
+    "homebridge": ">=1.8.0",
+    "node": ">=22.13.0"
   },
   "dependencies": {
-    "node-tivo": ">=0.0.1"
+    "node-tivo": "https://codeload.github.com/mattjgalloway/node-tivo/tar.gz/984b45e4379240603e644116afc92c98f9cb319b"
+  },
+  "devDependencies": {
+    "hap-nodejs": "^0.14.3"
   }
 }

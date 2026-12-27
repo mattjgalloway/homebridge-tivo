@@ -1,0 +1,33 @@
+{
+  "pluginAlias": "TiVoTV",
+  "pluginType": "platform",
+  "singular": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": { "type": "string", "default": "TiVo TV" },
+      "devices": {
+        "type": "array", "title": "TiVo boxes",
+        "items": {
+          "type": "object", "required": ["name", "ip"],
+          "properties": {
+            "name": { "type": "string", "title": "Display name" },
+            "ip": { "type": "string", "title": "IP address or hostname" },
+            "port": { "type": "integer", "default": 31339, "minimum": 1, "maximum": 65535 },
+            "serial": { "type": "string", "title": "Stable device identifier (optional)" },
+            "channels": {
+              "type": "array", "title": "Favourite channels",
+              "items": {
+                "type": "object", "required": ["name", "channel"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "channel": { "type": "integer", "minimum": 1, "maximum": 99999 }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

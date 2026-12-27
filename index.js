@@ -1,106 +1,105 @@
-"use strict";
+'use strict';
 
-var net = require('net');
-var util = require('util');
+const { Device } = require('node-tivo');
+const plugin = 'homebridge-tivo';
 
-var tivo = require('node-tivo');
+module.exports = function register(api) {
+    const { Service, Characteristic: C, Categories, uuid, Formats, Perms } = api.hap;
 
-var Service, Characteristic, ChannelCharacteristic;
-
-module.exports = function(homebridge) {
-    Service = homebridge.hap.Service;
-    Characteristic = homebridge.hap.Characteristic;
-    makeChannelCharacteristic();
-    homebridge.registerAccessory("homebridge-tivo", "tivo", TiVoAccessory);
-}
-
-function TiVoAccessory(log, config) {
-    var that = this;
-
-    this.log = log;
-    this.config = config;
-    this.name = config['name'];
-
-    this.tivoConfig = {
-        ip: config['ip'],
-        port: config['port']
-    };
-
-    this.service = new Service.Switch(this.name);
-    this.service
-        .getCharacteristic(Characteristic.On)
-        .on('get', this._getOn.bind(this))
-        .on('set', this._setOn.bind(this));
-    this.service
-        .addCharacteristic(ChannelCharacteristic)
-        .on('get', this._getChannel.bind(this))
-        .on('set', this._setChannel.bind(this));
-}
-
-function makeChannelCharacteristic() {
-    ChannelCharacteristic = function () {
-        Characteristic.call(this, 'Channel', '212131F4-2E14-4FF4-AE13-C97C3232499D');
-        this.setProps({
-            format: Characteristic.Formats.STRING,
-            unit: Characteristic.Units.NONE,
-            perms: [Characteristic.Perms.READ, Characteristic.Perms.WRITE, Characteristic.Perms.NOTIFY]
-        });
-        this.value = "1";
-    };
-
-    util.inherits(ChannelCharacteristic, Characteristic);
-}
-
-TiVoAccessory.prototype.getServices = function() {
-    var informationService = new Service.AccessoryInformation();
-    informationService
-        .setCharacteristic(Characteristic.Name, this.name)
-        .setCharacteristic(Characteristic.Manufacturer, 'TiVo')
-        .setCharacteristic(Characteristic.Model, '1.0.0')
-        .setCharacteristic(Characteristic.SerialNumber, this.ip);
-    return [this.service, informationService];
-};
-
-TiVoAccessory.prototype._getOn = function(callback) {
-    var accessory = this;
-    tivo.sendCommands(accessory.tivoConfig, [], function(responses) {
-        callback(null, responses.length > 0);
-    });
-};
-
-TiVoAccessory.prototype._setOn = function(on, callback) {
-    var accessory = this;
-    var commands = null;
-    if (on) {
-        commands = ['IRCODE STANDBY'];
-    } else {
-        commands = ['IRCODE STANDBY', 'IRCODE STANDBY'];
+    function identify(info, config) {
+        return info.setCharacteristic(C.Name, config.name)
+            .setCharacteristic(C.Manufacturer, 'TiVo')
+            .setCharacteristic(C.Model, 'DVR')
+            .setCharacteristic(C.SerialNumber, config.serial || config.ip);
     }
-    tivo.sendCommands(accessory.tivoConfig, commands, function(responses) {
-        setTimeout(function() {
-            tivo.sendCommands(accessory.tivoConfig, [], function(responses) {
-                var completed = on ? responses.length > 0 : responses.length == 0;
-                callback(completed ? null : "Failed");
+
+    class SwitchAccessory {
+        constructor(log, config) {
+            const device = new Device(config);
+            const service = new Service.Switch(config.name);
+            service.getCharacteristic(C.On)
+                .onGet(() => device.power())
+                .onSet(value => device.setPower(Boolean(value)));
+            const channel = new C('Channel', '212131F4-2E14-4FF4-AE13-C97C3232499D', {
+                format: Formats.STRING, perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.NOTIFY]
             });
-        }, 5000);
-    });
-};
-
-TiVoAccessory.prototype._getChannel = function(callback) {
-    var accessory = this;
-    tivo.sendCommands(accessory.tivoConfig, [], function(responses) {
-        var lastResponse = responses.pop();
-        if (typeof lastResponse === 'undefined') {
-            callback("Failed");
-        } else {
-            callback(null, lastResponse.channel);
+            service.addCharacteristic(channel).onGet(async () => (await device.channel()) || '')
+                .onSet(value => device.tune(value));
+            this.services = [service, identify(new Service.AccessoryInformation(), config)];
         }
-    });
-}
 
-TiVoAccessory.prototype._setChannel = function(channel, callback) {
-    var accessory = this;
-    tivo.sendCommands(accessory.tivoConfig, ['SETCH ' + channel], function(responses) {
-        callback(responses.length > 1 ? null : "Failed");
-    });
-}
+        getServices() { return this.services; }
+    }
+
+    const keys = new Map([
+        ['REWIND', 'REVERSE'], ['FAST_FORWARD', 'FORWARD'], ['NEXT_TRACK', 'ADVANCE'],
+        ['PREVIOUS_TRACK', 'REPLAY'], ['ARROW_UP', 'UP'], ['ARROW_DOWN', 'DOWN'],
+        ['ARROW_LEFT', 'LEFT'], ['ARROW_RIGHT', 'RIGHT'], ['SELECT', 'SELECT'],
+        ['BACK', 'EXIT'], ['EXIT', 'EXIT'], ['INFORMATION', 'INFO']
+    ].map(([key, code]) => [C.RemoteKey[key], code]));
+
+    function television(config) {
+        const device = new Device(config);
+        const id = config.serial || config.ip + ':' + (config.port ?? 31339);
+        const accessory = new api.platformAccessory(config.name, uuid.generate(plugin + ':' + id),
+            Categories.TELEVISION);
+        accessory.category = Categories.TELEVISION;
+        identify(accessory.getService(Service.AccessoryInformation), config);
+        const tv = accessory.addService(Service.Television, config.name);
+        tv.setPrimaryService();
+        tv.setCharacteristic(C.ConfiguredName, config.name)
+            .setCharacteristic(C.SleepDiscoveryMode, C.SleepDiscoveryMode.ALWAYS_DISCOVERABLE);
+        tv.getCharacteristic(C.Active)
+            .onGet(async () => Number(await device.power()))
+            .onSet(value => device.setPower(value === C.Active.ACTIVE));
+
+        const channels = new Set();
+        for (const { channel, name } of config.channels || []) {
+            const number = Number(channel);
+            if (!/^\d{1,5}$/.test(channel) || !number || channels.has(number)) {
+                throw new Error('Invalid or duplicate channel for ' + config.name);
+            }
+            channels.add(number);
+            const input = accessory.addService(Service.InputSource, name, String(number));
+            input.setCharacteristic(C.Identifier, number)
+                .setCharacteristic(C.ConfiguredName, name)
+                .setCharacteristic(C.InputSourceType, C.InputSourceType.TUNER)
+                .setCharacteristic(C.IsConfigured, C.IsConfigured.CONFIGURED);
+            tv.addLinkedService(input);
+        }
+        tv.getCharacteristic(C.ActiveIdentifier)
+            .onGet(async () => {
+                const number = Number(await device.channel());
+                return channels.has(number) ? number : 0;
+            })
+            .onSet(value => {
+                if (!channels.has(value)) throw new api.hap.HapStatusError(api.hap.HAPStatus.INVALID_VALUE_IN_REQUEST);
+                return device.tune(value);
+            });
+
+        // The TiVo protocol does not report the current playback state.
+        let paused = false;
+        tv.getCharacteristic(C.RemoteKey).onSet(async key => {
+            if (key === C.RemoteKey.PLAY_PAUSE) {
+                await device.key(paused ? 'PLAY' : 'PAUSE');
+                paused = !paused;
+            } else if (keys.has(key)) {
+                await device.key(keys.get(key));
+            }
+        });
+        return accessory;
+    }
+
+    class TelevisionPlatform {
+        constructor(log, config, bridge) {
+            bridge.on('didFinishLaunching', () => {
+                const devices = (config.devices || []).map(television);
+                if (devices.length) bridge.publishExternalAccessories(plugin, devices);
+            });
+        }
+        configureAccessory() {} // External televisions are not cached bridge accessories.
+    }
+
+    api.registerAccessory(plugin, 'tivo', SwitchAccessory);
+    api.registerPlatform(plugin, 'TiVoTV', TelevisionPlatform);
+};
